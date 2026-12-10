@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="RideBooking.Contracts/RideBooking.Contracts.csproj" Id="f1898ac9-7afa-4b84-a76e-34c43588ad36" />
+  <Project Path="RideBooking.MatchingWorker/RideBooking.MatchingWorker.csproj" Id="177d02c5-27ab-4537-b37f-acdc5d3fbd46" />
+  <Project Path="RideBooking.NotificationService/RideBooking.NotificationService.csproj" Id="078f1d3b-62f3-4719-9e2c-e8effed65ac9" />
+  <Project Path="RideBooking.PassengerClient/RideBooking.PassengerClient.csproj" Id="e32c7325-1b6d-49fb-9983-c49aa6bf84bf" />
+  <Project Path="RideBooking.TripApi/RideBooking.TripApi.csproj" Id="a273c755-67c2-4d2f-b00f-db3807492fe3" />
+</Solution>
