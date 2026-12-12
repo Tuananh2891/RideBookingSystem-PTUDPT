@@ -1,0 +1,32 @@
+@TripApi_HostAddress = http://localhost:5027
+
+### Lấy danh sách tài xế khả dụng
+GET {{TripApi_HostAddress}}/drivers/available
+Accept: application/json
+
+### Tạo chuyến xe mới
+POST {{TripApi_HostAddress}}/trips
+Content-Type: application/json
+
+{
+  "passengerId": "user-01",
+  "passengerName": "Nguyễn Văn Khách",
+  "pickupLocation": "Đại học Bách Khoa TP.HCM",
+  "dropoffLocation": "Bến Thành, Quận 1"
+}
+
+### Tra cứu chi tiết chuyến xe (thay GUID thực tế)
+GET {{TripApi_HostAddress}}/trips/00000000-0000-0000-0000-000000000000
+Accept: application/json
+
+### Lịch sử chuyến xe của hành khách
+GET {{TripApi_HostAddress}}/users/user-01/trips
+Accept: application/json
+
+### Cập nhật trạng thái chuyến xe (InProgress / Completed / Cancelled)
+PATCH {{TripApi_HostAddress}}/trips/00000000-0000-0000-0000-000000000000/status
+Content-Type: application/json
+
+{
+  "status": "InProgress"
+}
