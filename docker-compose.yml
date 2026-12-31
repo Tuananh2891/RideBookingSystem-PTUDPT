@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ridebooking-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ridebooking_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ridebooking_pgdata:/var/lib/postgresql/data
+    networks:
+      - ridebooking-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: ridebooking-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - ridebooking_rabbitmqdata:/var/lib/rabbitmq
+    networks:
+      - ridebooking-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  trip-api:
+    build:
+      context: .
+      dockerfile: RideBooking.TripApi/Dockerfile
+    image: ridebooking/trip-api:latest
+    container_name: ridebooking-trip-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-ridebooking_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "${RABBITMQ_USER:-guest}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-guest}"
+      RabbitMq__VirtualHost: "${RABBITMQ_VHOST:-/}"
+      RabbitMq__ExchangeName: "${RABBITMQ_EXCHANGE:-ridebooking.events}"
+      RabbitMq__TripRequestedQueue: "${RABBITMQ_TRIP_REQUESTED_QUEUE:-ridebooking.trip.requested}"
+      RabbitMq__TripStatusChangedQueue: "${RABBITMQ_TRIP_STATUS_QUEUE:-ridebooking.trip.status-changed}"
+    ports:
+      - "${TRIP_API_PORT:-5027}:8080"
+    networks:
+      - ridebooking-net
+
+  matching-worker:
+    build:
+      context: .
+      dockerfile: RideBooking.MatchingWorker/Dockerfile
+    image: ridebooking/matching-worker:latest
+    container_name: ridebooking-matching-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: ${DOTNET_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-ridebooking_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "${RABBITMQ_USER:-guest}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-guest}"
+      RabbitMq__VirtualHost: "${RABBITMQ_VHOST:-/}"
+      RabbitMq__ExchangeName: "${RABBITMQ_EXCHANGE:-ridebooking.events}"
+      RabbitMq__TripRequestedQueue: "${RABBITMQ_TRIP_REQUESTED_QUEUE:-ridebooking.trip.requested}"
+      RabbitMq__TripStatusChangedQueue: "${RABBITMQ_TRIP_STATUS_QUEUE:-ridebooking.trip.status-changed}"
+    networks:
+      - ridebooking-net
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: RideBooking.NotificationService/Dockerfile
+    image: ridebooking/notification-service:latest
+    container_name: ridebooking-notification-service
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_HTTP_PORTS: "8080"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "${RABBITMQ_USER:-guest}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-guest}"
+      RabbitMq__VirtualHost: "${RABBITMQ_VHOST:-/}"
+      RabbitMq__ExchangeName: "${RABBITMQ_EXCHANGE:-ridebooking.events}"
+      RabbitMq__TripRequestedQueue: "${RABBITMQ_TRIP_REQUESTED_QUEUE:-ridebooking.trip.requested}"
+      RabbitMq__TripStatusChangedQueue: "${RABBITMQ_TRIP_STATUS_QUEUE:-ridebooking.trip.status-changed}"
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-5010}:8080"
+    networks:
+      - ridebooking-net
+
+  web-frontend:
+    build:
+      context: .
+      dockerfile: RideBooking.WebFrontend/Dockerfile
+    image: ridebooking/web-frontend:latest
+    container_name: ridebooking-web-frontend
+    restart: unless-stopped
+    depends_on:
+      - trip-api
+      - notification-service
+    ports:
+      - "${WEB_FRONTEND_PORT:-3000}:80"
+    networks:
+      - ridebooking-net
+
+networks:
+  ridebooking-net:
+    driver: bridge
+
+volumes:
+  ridebooking_pgdata:
+  ridebooking_rabbitmqdata:
